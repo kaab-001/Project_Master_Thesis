@@ -1,0 +1,14 @@
+__pycache__/
+*.pyc
+*.pyo
+
+logs/
+*.log
+
+state_merged2.json
+yolo_state_merged2.json
+local_work/
+yolo_images/
+yolo_preds/
+
+.DS_Store

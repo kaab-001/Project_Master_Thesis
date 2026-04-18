@@ -1,0 +1,250 @@
+from __future__ import annotations
+
+import base64
+import hashlib
+import json
+import os
+import time
+import xml.etree.ElementTree as ET
+from pathlib import Path
+from typing import Any, Dict, List, Optional, Set
+
+import requests
+def file_to_data_url(path: str) -> str | None:
+    if not path:
+        return None
+
+    p = Path(path)
+    if not p.exists():
+        return None
+
+    ext = p.suffix.lower()
+    if ext in [".jpg", ".jpeg"]:
+        mime = "image/jpeg"
+    elif ext == ".png":
+        mime = "image/png"
+    else:
+        return None
+
+    b64 = base64.b64encode(p.read_bytes()).decode("ascii")
+    return f"data:{mime};base64,{b64}"
+
+# -------------------------
+# Config
+# -------------------------
+LS_BASE_URL = os.getenv("LS_BASE_URL", "http://141.26.157.209:8081").rstrip("/")
+LS_PROJECT_ID = int(os.getenv("LS_PROJECT_ID", "13"))
+LS_TOKEN = os.getenv("LS_TOKEN", "").strip()
+
+IMAGES_DIR = Path(os.getenv("IMAGES_DIR", "/home/kaab001/nikunj/state-aware-sync/images_for_test"))
+
+# Public image host (reachable by everyone)
+PUBLIC_IMAGE_HOST = os.getenv("PUBLIC_IMAGE_HOST", "http://141.26.157.209:8009").rstrip("/")
+
+
+def compute_sha256(image_path: Path) -> str:
+    h = hashlib.sha256()
+    with image_path.open("rb") as f:
+        for chunk in iter(lambda: f.read(8192), b""):
+            h.update(chunk)
+    return h.hexdigest()
+
+
+def read_metadata_for_image(image_path: Path) -> Optional[Dict[str, Any]]:
+    xmp_path = IMAGES_DIR / f"{image_path.name}.xmp"
+    if not xmp_path.exists():
+        return None
+
+    try:
+        root = ET.parse(xmp_path).getroot()
+    except Exception:
+        return None
+
+    ns = {
+        "rdf": "http://www.w3.org/1999/02/22-rdf-syntax-ns#",
+        "digiKam": "http://www.digikam.org/ns/1.0/",
+        "acdsee": "http://ns.acdsee.com/iptc/1.0/",
+    }
+
+    tags: List[str] = []
+    for tags_list in root.findall(".//digiKam:TagsList", ns):
+        seq = tags_list.find("rdf:Seq", ns)
+        if seq is not None:
+            for li in seq.findall("rdf:li", ns):
+                if li.text:
+                    tags.append(li.text)
+
+    description = ""
+    for desc in root.findall(".//rdf:Description", ns):
+        notes_attr = desc.attrib.get(f"{{{ns['acdsee']}}}notes")
+        if notes_attr:
+            description = notes_attr
+            break
+
+    if not tags:
+        return None
+
+    return {
+        "tags": tags,
+        "description": description,
+        "sha256": compute_sha256(image_path),
+    }
+
+
+def get_existing_hashes() -> Set[str]:
+    url = f"{LS_BASE_URL}/api/tasks"
+    headers = {"Authorization": f"Token {LS_TOKEN}"}
+
+    seen: Set[str] = set()
+    page = 1
+    page_size = 100
+
+    while True:
+        r = requests.get(
+            url,
+            headers=headers,
+            params={"project": LS_PROJECT_ID, "page": page, "page_size": page_size},
+            timeout=30,
+        )
+        r.raise_for_status()
+        payload = r.json()
+
+        tasks: List[Dict[str, Any]] = []
+        if isinstance(payload, dict):
+            if isinstance(payload.get("tasks"), list):
+                tasks = payload["tasks"]
+            elif isinstance(payload.get("results"), list):
+                tasks = payload["results"]
+
+        if not tasks:
+            break
+
+        for t in tasks:
+            h = ((t or {}).get("data") or {}).get("sha256")
+            if h:
+                seen.add(h)
+
+        if isinstance(payload, dict) and "next" in payload:
+            if not payload.get("next"):
+                break
+        else:
+            if len(tasks) < page_size:
+                break
+
+        page += 1
+
+    return seen
+
+
+def import_tasks(tasks: List[Dict[str, Any]]) -> None:
+    url = f"{LS_BASE_URL}/api/projects/{LS_PROJECT_ID}/import"
+    headers = {"Authorization": f"Token {LS_TOKEN}", "Content-Type": "application/json"}
+
+    r = requests.post(url, headers=headers, json=tasks, timeout=120)
+
+    print("IMPORT status:", r.status_code)
+    if r.status_code >= 400:
+        print("IMPORT response body:")
+        print(r.text)
+
+    r.raise_for_status()
+
+
+def build_nested_taxonomy(tags: List[str]) -> List[Dict[str, Any]]:
+    tree: Dict[str, Any] = {}
+    for tag in tags:
+        parts = tag.split("/")
+        cur = tree
+        for p in parts:
+            cur = cur.setdefault(p, {})
+    def to_list(d: Dict[str, Any]) -> List[Dict[str, Any]]:
+        out = []
+        for k, v in d.items():
+            out.append({"value": k, "children": to_list(v) if v else []})
+        return out
+    return to_list(tree)
+
+
+def build_task(meta: Dict[str, Any], image_url: str, filename: str) -> Dict[str, Any]:
+    tags = meta.get("tags", [])
+    taxonomy_arr = [t.split("/") for t in tags]
+
+    return {
+        "data": {
+            "image": image_url,
+            "thumb": meta.get("thumb", image_url),
+            "image_link": meta.get("image_link", image_url),
+
+            "filename": filename,
+            "description": meta.get("description", ""),
+            "sha256": meta.get("sha256", ""),
+
+            # REQUIRED by your project config:
+            "tagsNested": build_nested_taxonomy(tags),
+        },
+        # Optional: prefill the taxonomy control from flat tags (matches Nikunj-style output)
+        "annotations": [
+            {
+                "result": [
+                    {
+                        "from_name": "tags",
+                        "to_name": "image",
+                        "type": "taxonomy",
+                        "value": {"taxonomy": taxonomy_arr},
+                    }
+                ]
+            }
+        ],
+    }
+
+
+def main() -> None:
+    if not LS_TOKEN:
+        raise SystemExit("LS_TOKEN is empty. Export it first: export LS_TOKEN='...'\n")
+
+    exts = (".jpg", ".jpeg", ".png", ".JPG", ".JPEG", ".PNG")
+    images = [p for p in IMAGES_DIR.iterdir() if p.is_file() and p.suffix in exts]
+
+    existing = get_existing_hashes()
+    new_tasks: List[Dict[str, Any]] = []
+    skipped = 0
+
+    for image_path in sorted(images):
+        meta = read_metadata_for_image(image_path)
+        if not meta:
+            continue
+
+        if meta["sha256"] in existing:
+            skipped += 1
+            continue
+
+        rel = image_path.name
+        image_url = f"{PUBLIC_IMAGE_HOST}/{rel}"
+
+        # Provide fields that make Data Manager usage easier
+        meta["thumb"] = image_url
+        meta["image_link"] = image_url
+
+        task = build_task(meta, image_url, image_path.name)
+
+        # Write individual .xmp.json file for this image (debugging)
+        individual_json = IMAGES_DIR / f"{image_path.name}.xmp.json"
+        with individual_json.open("w", encoding="utf-8") as f:
+            json.dump(task, f, indent=2, ensure_ascii=False)
+        print(f"Wrote {individual_json.name}")
+
+        new_tasks.append(task)
+
+    print(f"Created {len(new_tasks)} tasks; skipped {skipped} existing")
+
+    if new_tasks:
+        print("Importing tasks to Label Studio...")
+        import_tasks(new_tasks)
+        time.sleep(1)
+        print("Import complete")
+    else:
+        print("No new tasks to import")
+
+
+if __name__ == "__main__":
+    main()
