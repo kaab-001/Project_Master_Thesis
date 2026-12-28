@@ -1,0 +1,98 @@
+{
+    "experiment": 12,
+    "timestamp": "20261228_072556",
+    "image": "148.jpg",
+    "image_sha256": "54c3a8026f2741dbf477247e0be198dc00d96a07090814059237ece772a8e466",
+    "model": "yolo11n.pt",
+    "model_sha256": "0ebbc80d4a7680d14987a577cd21342b65ecfd94632bd9a8da63ae6417644ee1",
+    "python": "3.11.0",
+    "pytorch": "2.2.2",
+    "ultralytics": "8.3.40",
+    "device": "cpu",
+    "inference_threshold": 0.25,
+    "display_threshold": 0.5,
+    "image_width": 1170,
+    "image_height": 780,
+    "raw_detection_count": 5,
+    "retained_detection_count": 4,
+    "prediction_wall_seconds": 2.1869385140016675,
+    "timing_ms": {
+        "preprocess": 11.631965637207031,
+        "inference": 355.7403087615967,
+        "postprocess": 11.305093765258789
+    },
+    "detections": [
+        {
+            "label": "person",
+            "confidence": 0.8772666454315186,
+            "x1": 664.9728393554688,
+            "y1": 316.12530517578125,
+            "x2": 721.7632446289062,
+            "y2": 459.753662109375,
+            "ls_x_percent": 56.83528541499733,
+            "ls_y_percent": 40.52888527894631,
+            "ls_width_percent": 4.853880792601496,
+            "ls_height_percent": 18.4138919145633,
+            "person_id": 1,
+            "color_bgr": [
+                255,
+                220,
+                0
+            ]
+        },
+        {
+            "label": "person",
+            "confidence": 0.8669924736022949,
+            "x1": 782.8662719726562,
+            "y1": 310.60906982421875,
+            "x2": 855.34375,
+            "y2": 453.6808776855469,
+            "ls_x_percent": 66.9116471771501,
+            "ls_y_percent": 39.821675618489586,
+            "ls_width_percent": 6.194656241653312,
+            "ls_height_percent": 18.342539469401043,
+            "person_id": 2,
+            "color_bgr": [
+                50,
+                230,
+                100
+            ]
+        },
+        {
+            "label": "person",
+            "confidence": 0.840802788734436,
+            "x1": 713.30078125,
+            "y1": 333.6075744628906,
+            "x2": 776.5810546875,
+            "y2": 459.0932312011719,
+            "ls_x_percent": 60.96587873931624,
+            "ls_y_percent": 42.77020185421675,
+            "ls_width_percent": 5.408570379273504,
+            "ls_height_percent": 16.087904710036057,
+            "person_id": 3,
+            "color_bgr": [
+                0,
+                220,
+                255
+            ]
+        },
+        {
+            "label": "person",
+            "confidence": 0.5875685214996338,
+            "x1": 1050.1910400390625,
+            "y1": 321.4598083496094,
+            "x2": 1096.2557373046875,
+            "y2": 433.324951171875,
+            "ls_x_percent": 89.75991795205663,
+            "ls_y_percent": 41.212795942257614,
+            "ls_width_percent": 3.937153612446581,
+            "ls_height_percent": 14.341684977213543,
+            "person_id": 4,
+            "color_bgr": [
+                255,
+                80,
+                220
+            ]
+        }
+    ]
+}

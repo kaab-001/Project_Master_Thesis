@@ -1,0 +1,10 @@
+<?xml version='1.0' encoding='utf-8'?>
+<rdf:RDF xmlns:acdsee="http://ns.acdsee.com/iptc/1.0/" xmlns:digiKam="http://www.digikam.org/ns/1.0/" xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#">
+  <rdf:Description acdsee:notes="XMP revision 1 (demonstration)">
+    <digiKam:TagsList>
+      <rdf:Seq>
+        <rdf:li>Demonstration/Scene/Outdoor</rdf:li>
+      </rdf:Seq>
+    </digiKam:TagsList>
+  </rdf:Description>
+</rdf:RDF>

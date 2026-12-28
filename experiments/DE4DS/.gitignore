@@ -1,0 +1,38 @@
+# Python environments
+.venv/
+venv/
+__pycache__/
+*.pyc
+
+# Credentials
+.env
+.env.*
+*.pem
+*.key
+
+# Local databases
+db/
+*.sqlite
+*.sqlite3
+
+# Model weights
+*.pt
+*.pth
+*.onnx
+
+# Local logs
+*.log
+
+# Private research imagery
+*.jpg
+*.jpeg
+*.png
+
+# macOS
+.DS_Store
+
+!baseline/inputs/diagram1.png
+!baseline/inputs/diagram2.png
+/runs/
+/private/
+/outputs/
